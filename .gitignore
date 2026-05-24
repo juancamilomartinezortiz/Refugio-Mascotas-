@@ -1,0 +1,25 @@
+# Archivos compilados
+bin/
+obj/
+*.dll
+*.pdb
+*.exe
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Configuraciones locales
+appsettings.Development.json
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Carpetas de paquetes
+packages/
+node_modules/

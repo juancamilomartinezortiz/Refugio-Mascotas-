@@ -1,0 +1,219 @@
+@page "/adopciones"
+@using Core.Modules.Adopciones.Domain
+@inject Client.Services.AdopcionService AdopcionService
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4 text-danger">🏠 Gestión de Adopciones</h2>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="mb-0">📋 @(esEdicion ? "Modificar Adopción" : "Nueva Adopción")</h5>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="@nuevaAdopcion" OnValidSubmit="@Guardar">
+                        <div class="mb-3">
+                            <label class="form-label">Observaciones</label>
+                            <textarea class="form-control" rows="3" @bind="nuevaAdopcion.Observaciones"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Estado</label>
+                            <select class="form-control" @bind="nuevaAdopcion.Estado">
+                                <option value="completada">Completada</option>
+                                <option value="En proceso">En proceso</option>
+                                <option value="Cancelada">Cancelada</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">ID Usuario (adoptante)</label>
+                            <input type="number" class="form-control" @bind="nuevaAdopcion.IdUsuario" required min="1" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">ID Mascota</label>
+                            <input type="number" class="form-control" @bind="nuevaAdopcion.IdMascota" required min="1" />
+                        </div>
+
+                        <button type="submit" class="btn @(esEdicion ? "btn-warning text-dark" : "btn-success") w-100 mb-2">
+                            💾 @(esEdicion ? "Actualizar" : "Guardar")
+                        </button>
+
+                        @if (esEdicion)
+                        {
+                            <button type="button" class="btn btn-secondary w-100" @onclick="CancelarEdicion">❌ Cancelar</button>
+                        }
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card mb-3 shadow-sm border-secondary">
+                <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2 bg-light">
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="number" class="form-control form-control-sm" style="width: 120px;"
+                               placeholder="Buscar ID..." @bind="idBusqueda" min="1" />
+                        <button class="btn btn-dark btn-sm" @onclick="BuscarPorId">🔍 Buscar por ID</button>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-danger btn-sm" @onclick="CargarTodos">📋 Cargar Todo</button>
+                        @if (tablaVisible)
+                        {
+                            <button class="btn btn-outline-danger btn-sm" @onclick="OcultarTabla">👁️ Ocultar</button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">🏠 Listado de Adopciones</h5>
+                </div>
+                <div class="card-body">
+                    @if (!tablaVisible)
+                    {
+                        <div class="alert alert-secondary text-center my-3">
+                            💡 Use los botones para consultar las adopciones.
+                        </div>
+                    }
+                    else if (cargando)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-danger" role="status"></div>
+                            <p class="mt-2">Consultando registros...</p>
+                        </div>
+                    }
+                    else if (lista == null || !lista.Any())
+                    {
+                        <div class="alert alert-info text-center">No se encontraron registros.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Fecha</th>
+                                        <th>Observaciones</th>
+                                        <th>Estado</th>
+                                        <th>Usuario</th>
+                                        <th>Mascota</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var a in lista)
+                                    {
+                                        <tr>
+                                            <td><strong class="text-danger">#@a.IdAdopcion</strong></td>
+                                            <td><span class="text-muted">@a.FechaAdopcion</span></td>
+                                            <td>@(string.IsNullOrEmpty(a.Observaciones) ? "Sin observaciones" : a.Observaciones)</td>
+                                            <td><span class="badge bg-success">@a.Estado</span></td>
+                                            <td>#@a.IdUsuario</td>
+                                            <td>#@a.IdMascota</td>
+                                            <td class="text-center">
+                                                <button class="btn btn-primary btn-sm me-1" @onclick="() => CargarEnFormulario(a)">✏️</button>
+                                                <button class="btn btn-danger btn-sm" @onclick="() => Eliminar(a.IdAdopcion)">🗑️</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Adopcion>? lista;
+    private Adopcion nuevaAdopcion = new Adopcion();
+    private bool esEdicion = false;
+    private bool tablaVisible = false;
+    private bool cargando = false;
+    private int? idBusqueda;
+
+    private async Task CargarTodos()
+    {
+        cargando = true;
+        tablaVisible = true;
+        lista = await AdopcionService.GetAllAsync();
+        cargando = false;
+    }
+
+    private async Task BuscarPorId()
+    {
+        if (idBusqueda == null || idBusqueda <= 0) return;
+        cargando = true;
+        tablaVisible = true;
+        lista = new List<Adopcion>();
+        var encontrado = await AdopcionService.GetByIdAsync(idBusqueda.Value);
+        if (encontrado != null) lista.Add(encontrado);
+        cargando = false;
+    }
+
+    private void OcultarTabla()
+    {
+        lista = null;
+        tablaVisible = false;
+        idBusqueda = null;
+    }
+
+    private void CargarEnFormulario(Adopcion a)
+    {
+        nuevaAdopcion = new Adopcion
+        {
+            IdAdopcion = a.IdAdopcion,
+            FechaAdopcion = a.FechaAdopcion,
+            Observaciones = a.Observaciones,
+            Estado = a.Estado,
+            IdUsuario = a.IdUsuario,
+            IdMascota = a.IdMascota
+        };
+        esEdicion = true;
+    }
+
+    private void CancelarEdicion()
+    {
+        nuevaAdopcion = new Adopcion();
+        esEdicion = false;
+    }
+
+    private async Task Guardar()
+    {
+        bool exito;
+        if (esEdicion)
+            exito = await AdopcionService.UpdateAsync(nuevaAdopcion);
+        else
+            exito = await AdopcionService.CreateAsync(nuevaAdopcion);
+
+        if (exito)
+        {
+            nuevaAdopcion = new Adopcion();
+            esEdicion = false;
+            if (tablaVisible)
+            {
+                if (idBusqueda != null) await BuscarPorId();
+                else await CargarTodos();
+            }
+        }
+    }
+
+    private async Task Eliminar(int id)
+    {
+        var exito = await AdopcionService.DeleteAsync(id);
+        if (exito)
+        {
+            if (idBusqueda != null) OcultarTabla();
+            else await CargarTodos();
+        }
+    }
+}

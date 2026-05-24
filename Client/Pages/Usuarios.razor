@@ -1,0 +1,210 @@
+@page "/usuarios"
+@using Core.Modules.Usuarios.Domain
+@inject Client.Services.UsuarioService UsuarioService
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4 text-primary">👤 Gestión de Usuarios</h2>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">📋 @(esEdicion ? "Modificar Datos" : "Datos del Usuario")</h5>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="@nuevoUsuario" OnValidSubmit="@GuardarUsuario">
+                        <div class="mb-3">
+                            <label class="form-label">Nombre</label>
+                            <input type="text" class="form-control" @bind="nuevoUsuario.Nombre" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Apellido</label>
+                            <input type="text" class="form-control" @bind="nuevoUsuario.Apellido" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Teléfono</label>
+                            <input type="text" class="form-control" @bind="nuevoUsuario.Telefono" />
+                        </div>
+
+                        <button type="submit" class="btn @(esEdicion ? "btn-warning text-dark" : "btn-success") w-100 mb-2">
+                            💾 @(esEdicion ? "Actualizar Usuario" : "Guardar Usuario")
+                        </button>
+
+                        @if (esEdicion)
+                        {
+                            <button type="button" class="btn btn-secondary w-100" @onclick="CancelarEdicion">❌ Cancelar</button>
+                        }
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card mb-3 shadow-sm border-secondary">
+                <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2 bg-light">
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="number" class="form-control form-control-sm" style="width: 120px;"
+                               placeholder="Buscar ID..." @bind="idBusqueda" min="1" />
+                        <button class="btn btn-dark btn-sm" @onclick="BuscarPorId">🔍 Buscar por ID</button>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary btn-sm" @onclick="CargarTodos">📋 Cargar Todo</button>
+                        @if (tablaVisible)
+                        {
+                            <button class="btn btn-outline-danger btn-sm" @onclick="OcultarTabla">👁️ Ocultar Tabla</button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">📋 Listado de Usuarios</h5>
+                </div>
+                <div class="card-body">
+                    @if (!tablaVisible)
+                    {
+                        <div class="alert alert-secondary text-center my-3">
+                            💡 Use los botones superiores para consultar o listar usuarios.
+                        </div>
+                    }
+                    else if (cargando)
+                    {
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" role="status"></div>
+                            <p class="mt-2">Consultando registros...</p>
+                        </div>
+                    }
+                    else if (lista == null || !lista.Any())
+                    {
+                        <div class="alert alert-info text-center">No se encontraron registros.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre Completo</th>
+                                        <th>Teléfono</th>
+                                        <th>Fecha Registro</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var u in lista)
+                                    {
+                                        <tr>
+                                            <td><strong class="text-primary">#@u.IdUsuario</strong></td>
+                                            <td>@u.Nombre @u.Apellido</td>
+                                            <td>@(string.IsNullOrEmpty(u.Telefono) ? "N/A" : u.Telefono)</td>
+                                            <td><span class="text-muted">@u.FechaRegistro</span></td>
+                                            <td class="text-center">
+                                                <button class="btn btn-primary btn-sm me-1" @onclick="() => CargarEnFormulario(u)">✏️ Editar</button>
+                                                <button class="btn btn-danger btn-sm" @onclick="() => Eliminar(u.IdUsuario)">🗑️ Eliminar</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Usuario>? lista;
+    private Usuario nuevoUsuario = new Usuario();
+    private bool esEdicion = false;
+    private bool tablaVisible = false;
+    private bool cargando = false;
+    private int? idBusqueda;
+
+    private async Task CargarTodos()
+    {
+        cargando = true;
+        tablaVisible = true;
+        lista = await UsuarioService.GetAllAsync();
+        cargando = false;
+    }
+
+    private async Task BuscarPorId()
+    {
+        if (idBusqueda == null || idBusqueda <= 0) return;
+        cargando = true;
+        tablaVisible = true;
+        lista = new List<Usuario>();
+        var encontrado = await UsuarioService.GetByIdAsync(idBusqueda.Value);
+        if (encontrado != null) lista.Add(encontrado);
+        cargando = false;
+    }
+
+    private void OcultarTabla()
+    {
+        lista = null;
+        tablaVisible = false;
+        idBusqueda = null;
+    }
+
+    private void CargarEnFormulario(Usuario u)
+    {
+        nuevoUsuario = new Usuario
+        {
+            IdUsuario = u.IdUsuario,
+            Nombre = u.Nombre,
+            Apellido = u.Apellido,
+            Telefono = u.Telefono,
+            FechaRegistro = u.FechaRegistro
+        };
+        esEdicion = true;
+    }
+
+    private void CancelarEdicion()
+    {
+        nuevoUsuario = new Usuario();
+        esEdicion = false;
+    }
+
+    private async Task GuardarUsuario()
+    {
+        bool exito;
+        if (esEdicion)
+        {
+            exito = await UsuarioService.UpdateAsync(nuevoUsuario);
+        }
+        else
+        {
+            exito = await UsuarioService.CreateAsync(nuevoUsuario);
+        }
+
+        if (exito)
+        {
+            nuevoUsuario = new Usuario();
+            esEdicion = false;
+            if (tablaVisible)
+            {
+                if (idBusqueda != null) await BuscarPorId();
+                else await CargarTodos();
+            }
+        }
+    }
+
+    private async Task Eliminar(int id)
+    {
+        var exito = await UsuarioService.DeleteAsync(id);
+        if (exito)
+        {
+            if (idBusqueda != null) OcultarTabla();
+            else await CargarTodos();
+        }
+    }
+}
